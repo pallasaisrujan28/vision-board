@@ -75,7 +75,7 @@ export const VisionBoard2027: React.FC = () => {
       setGoals(prev => prev.map(g => (g.id === id ? saved : g)));
     } catch (err) {
       console.error(err);
-      setError('Could not save your progress. Please try again.');
+      setError('Could not save that. Please try again.');
       throw err;
     }
   };
@@ -95,7 +95,6 @@ export const VisionBoard2027: React.FC = () => {
   };
 
   const doneCount = goals.filter(g => g.progress >= 100).length;
-  const average = goals.length ? Math.round(goals.reduce((sum, g) => sum + g.progress, 0) / goals.length) : 0;
 
   return (
     <div className="space-y-6">
@@ -114,15 +113,7 @@ export const VisionBoard2027: React.FC = () => {
               <Plus size={20} /> Pin New Goal
             </button>
             {goals.length > 0 && (
-              <div className="w-full max-w-sm text-white font-semibold">
-                <div className="flex justify-between gap-4 mb-2">
-                  <span>{doneCount} of {goals.length} done</span>
-                  <span className="tabular-nums">{average}%</span>
-                </div>
-                <div role="progressbar" aria-label={`${YEAR} progress`} aria-valuenow={average} aria-valuemin={0} aria-valuemax={100} className="h-4 rounded-full bg-black/40 overflow-hidden">
-                  <div className="h-full rounded-full bg-[#ffc53d] transition-all duration-500" style={{ width: `${average}%` }} />
-                </div>
-              </div>
+              <p className="text-white font-semibold">{doneCount} of {goals.length} done</p>
             )}
           </div>
         </SummitHero>
@@ -142,7 +133,7 @@ export const VisionBoard2027: React.FC = () => {
               </div>
             )
           ) : (
-            <div className="grid grid-cols-1 gap-8">
+            <div className="goal-grid">
               {goals.map(goal => (
                 <GoalCard
                   key={goal.id}
@@ -181,7 +172,7 @@ export const VisionBoard2027: React.FC = () => {
 
       {goalToDelete && (
         <Modal title="Unpin goal?" onClose={() => setGoalToDelete(null)}>
-          <p className="text-gray-700 mb-6">"{goalToDelete.title}" and its progress will be permanently removed.</p>
+          <p className="text-gray-700 mb-6">"{goalToDelete.title}" will be permanently removed.</p>
           <div className="flex gap-3">
             <button onClick={() => setGoalToDelete(null)} className="flex-1 py-3 rounded-xl font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">Cancel</button>
             <button onClick={confirmDelete} className="flex-1 py-3 rounded-xl font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors">Unpin</button>
@@ -200,32 +191,13 @@ interface GoalCardProps {
 }
 
 const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onEdit, onDelete }) => {
-  // The slider moves freely; the value is saved once it is released.
-  const [progress, setProgress] = useState(goal.progress);
   const [imageFailed, setImageFailed] = useState(false);
-  const [beforeDone, setBeforeDone] = useState(0); // so Undo returns to where the goal was
+  const done = goal.progress >= 100;
 
-  useEffect(() => { setProgress(goal.progress); }, [goal.progress]);
   useEffect(() => { setImageFailed(false); }, [goal.image_url]);
 
-  const commit = async (value: number) => {
-    if (value === goal.progress) return;
-    setProgress(value);
-    try {
-      await onProgress(goal.id, value);
-    } catch {
-      setProgress(goal.progress);
-    }
-  };
-
-  const toggleDone = () => {
-    if (goal.progress >= 100) return commit(beforeDone);
-    setBeforeDone(goal.progress);
-    return commit(100);
-  };
-
-  // The tick follows the saved value, so it only shows once the database has it
-  const done = goal.progress >= 100;
+  // The board shows the error message if saving fails.
+  const toggleDone = () => { onProgress(goal.id, done ? 0 : 100).catch(() => {}); };
 
   return (
     <article className={`goal-card relative bg-white rounded-lg p-4 sm:p-5 shadow-xl ${done ? 'ring-4 ring-green-500' : ''}`}>
@@ -235,33 +207,16 @@ const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onEdit, onDelete 
         </div>
       )}
 
-      <div className="goal-layout">
+      <div className="flex flex-col gap-4">
         {goal.image_url && !imageFailed
           ? <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="block w-full h-auto rounded-md" />
           : <div className="aspect-[4/3] rounded-md bg-gray-100 flex items-center justify-center"><Target size={48} className="text-gray-400" /></div>}
 
         <div className="flex flex-col min-w-0">
-          <h3 className="text-2xl font-bold text-gray-900 leading-tight break-words" style={{ textWrap: 'balance' } as React.CSSProperties}>{goal.title}</h3>
+          <h3 className="text-xl font-bold text-gray-900 leading-tight break-words" style={{ textWrap: 'balance' } as React.CSSProperties}>{goal.title}</h3>
           {goal.description && (
             <p className="text-gray-700 text-base leading-relaxed mt-3 whitespace-pre-line break-words" style={{ maxWidth: '62ch', textWrap: 'pretty' } as React.CSSProperties}>{goal.description}</p>
           )}
-
-          <div className="mt-6">
-            <div className="flex justify-between text-sm font-bold text-gray-900 mb-2">
-              <span>Progress</span>
-              <span className="tabular-nums">{progress}%</span>
-            </div>
-            <input
-              type="range" min={0} max={100} step={5} value={progress}
-              aria-label={`Progress on ${goal.title}`}
-              onChange={e => setProgress(Number(e.target.value))}
-              onPointerUp={e => commit(Number(e.currentTarget.value))}
-              onKeyUp={e => commit(Number(e.currentTarget.value))}
-              onBlur={e => commit(Number(e.currentTarget.value))}
-              className="track-bar"
-              style={{ '--done': `${progress}%` } as React.CSSProperties}
-            />
-          </div>
 
           <div className="flex gap-2 mt-5">
             <button
