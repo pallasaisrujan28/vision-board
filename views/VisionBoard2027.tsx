@@ -20,6 +20,7 @@ export const VisionBoard2027: React.FC = () => {
   const [form, setForm] = useState<VisionGoalInput | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [openGoal, setOpenGoal] = useState<VisionGoal | null>(null);
   const [goalToDelete, setGoalToDelete] = useState<VisionGoal | null>(null);
 
   const fetchGoals = async () => {
@@ -139,6 +140,7 @@ export const VisionBoard2027: React.FC = () => {
                   key={goal.id}
                   goal={goal}
                   onProgress={saveProgress}
+                  onOpen={() => setOpenGoal(goal)}
                   onEdit={() => openEdit(goal)}
                   onDelete={() => setGoalToDelete(goal)}
                 />
@@ -170,6 +172,14 @@ export const VisionBoard2027: React.FC = () => {
         </Modal>
       )}
 
+      {openGoal && (
+        <Modal title={openGoal.title} onClose={() => setOpenGoal(null)} closeOnBackdrop>
+          <p className="text-gray-800 text-lg leading-relaxed whitespace-pre-line break-words">
+            {openGoal.description || 'You have not written anything for this goal yet. Use the pencil on the card to add it.'}
+          </p>
+        </Modal>
+      )}
+
       {goalToDelete && (
         <Modal title="Unpin goal?" onClose={() => setGoalToDelete(null)}>
           <p className="text-gray-700 mb-6">"{goalToDelete.title}" will be permanently removed.</p>
@@ -186,11 +196,12 @@ export const VisionBoard2027: React.FC = () => {
 interface GoalCardProps {
   goal: VisionGoal;
   onProgress: (id: string, progress: number) => Promise<void>;
+  onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onEdit, onDelete }) => {
+const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onOpen, onEdit, onDelete }) => {
   const [imageFailed, setImageFailed] = useState(false);
   const done = goal.progress >= 100;
 
@@ -208,27 +219,23 @@ const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onEdit, onDelete 
       )}
 
       <div className="flex flex-col gap-4">
-        {goal.image_url && !imageFailed
-          ? <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="block w-full h-auto rounded-md" />
-          : <div className="aspect-[4/3] rounded-md bg-gray-100 flex items-center justify-center"><Target size={48} className="text-gray-400" /></div>}
+        <button onClick={onOpen} aria-haspopup="dialog" className="group flex flex-col gap-4 w-full text-left rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-gray-900">
+          {goal.image_url && !imageFailed
+            ? <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="block w-full h-auto rounded-md group-hover:opacity-90 transition-opacity" />
+            : <span className="w-full aspect-[4/3] rounded-md bg-gray-100 flex items-center justify-center"><Target size={48} className="text-gray-400" /></span>}
+          <span className="text-xl font-bold text-gray-900 leading-tight break-words max-w-full group-hover:underline" style={{ textWrap: 'balance' } as React.CSSProperties}>{goal.title}</span>
+        </button>
 
-        <div className="flex flex-col min-w-0">
-          <h3 className="text-xl font-bold text-gray-900 leading-tight break-words" style={{ textWrap: 'balance' } as React.CSSProperties}>{goal.title}</h3>
-          {goal.description && (
-            <p className="text-gray-700 text-base leading-relaxed mt-3 whitespace-pre-line break-words" style={{ maxWidth: '62ch', textWrap: 'pretty' } as React.CSSProperties}>{goal.description}</p>
-          )}
-
-          <div className="flex flex-wrap gap-2 mt-5">
-            <button
-              onClick={toggleDone}
-              aria-pressed={done}
-              className={`flex-[1_1_9.5rem] whitespace-nowrap py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
-            >
-              {done ? <>Done <span className="font-normal underline">Undo</span></> : <><Check size={18} /> Mark as done</>}
-            </button>
-            <button onClick={onEdit} aria-label={`Edit ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200"><Pencil size={18} /></button>
-            <button onClick={onDelete} aria-label={`Unpin ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-red-100 hover:text-red-700"><Trash2 size={18} /></button>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={toggleDone}
+            aria-pressed={done}
+            className={`flex-[1_1_9.5rem] whitespace-nowrap py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
+          >
+            {done ? <>Done <span className="font-normal underline">Undo</span></> : <><Check size={18} /> Mark as done</>}
+          </button>
+          <button onClick={onEdit} aria-label={`Edit ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200"><Pencil size={18} /></button>
+          <button onClick={onDelete} aria-label={`Unpin ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-red-100 hover:text-red-700"><Trash2 size={18} /></button>
         </div>
       </div>
     </article>
@@ -275,7 +282,7 @@ const PicturePicker: React.FC<{ value: string; onChange: (value: string) => void
   );
 };
 
-const Modal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => {
+const Modal: React.FC<{ title: string; onClose: () => void; closeOnBackdrop?: boolean; children: React.ReactNode }> = ({ title, onClose, closeOnBackdrop, children }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -283,10 +290,10 @@ const Modal: React.FC<{ title: string; onClose: () => void; children: React.Reac
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 !mt-0 bg-black/60 z-[110] flex items-center justify-center p-4">
+    <div onClick={e => { if (closeOnBackdrop && e.target === e.currentTarget) onClose(); }} className="fixed inset-0 !mt-0 bg-black/60 z-[110] flex items-center justify-center p-4">
       <div role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-full overflow-y-auto">
-        <div className="p-6 border-b border-gray-100 flex justify-between items-center">
-          <h3 className="font-bold text-xl text-gray-900">{title}</h3>
+        <div className="p-6 border-b border-gray-100 flex justify-between items-start gap-4">
+          <h3 className="font-bold text-xl text-gray-900 min-w-0 break-words">{title}</h3>
           <button onClick={onClose} aria-label="Close" className="text-gray-500 hover:text-gray-900"><X size={24} /></button>
         </div>
         <div className="p-6">{children}</div>
