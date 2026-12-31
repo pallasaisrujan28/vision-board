@@ -218,11 +218,11 @@ const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onEdit, onDelete 
             <p className="text-gray-700 text-base leading-relaxed mt-3 whitespace-pre-line break-words" style={{ maxWidth: '62ch', textWrap: 'pretty' } as React.CSSProperties}>{goal.description}</p>
           )}
 
-          <div className="flex gap-2 mt-5">
+          <div className="flex flex-wrap gap-2 mt-5">
             <button
               onClick={toggleDone}
               aria-pressed={done}
-              className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
+              className={`flex-[1_1_9.5rem] whitespace-nowrap py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
             >
               {done ? <>Done <span className="font-normal underline">Undo</span></> : <><Check size={18} /> Mark as done</>}
             </button>
