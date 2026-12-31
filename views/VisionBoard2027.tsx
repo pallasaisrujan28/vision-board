@@ -109,7 +109,7 @@ export const VisionBoard2027: React.FC = () => {
           )}
         </div>
 
-        <p className="font-display uppercase text-center text-[#150a0e] bg-[#ffc53d] text-2xl sm:text-4xl px-4 py-5">This is the beginning of my best</p>
+        <p className="font-display uppercase text-center text-[#150a0e] bg-[#ffc53d] text-2xl sm:text-4xl px-4 py-5" style={{ textWrap: 'balance' } as React.CSSProperties}>I am in my best era, and I have just begun</p>
       </div>
 
       {form && (
