@@ -1,0 +1,8 @@
+{
+  "name": "ViSioN 26",
+  "description": "A comprehensive habit tracking application with weekly dashboard, calendar journaling, analytics, and vision board.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}
