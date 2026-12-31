@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, X, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
+import { Plus, X, Pencil, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
 import { visionGoalService } from '../services/visionGoalService';
 import { SummitHero } from '../components/SummitHero';
 import { readImage } from '../services/imageService';
@@ -18,6 +18,7 @@ export const VisionBoard2027: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<VisionGoalInput | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [openGoal, setOpenGoal] = useState<VisionGoal | null>(null);
 
@@ -36,7 +37,14 @@ export const VisionBoard2027: React.FC = () => {
 
   useEffect(() => { fetchGoals(); }, []);
 
-  const openAdd = () => { setError(null); setForm({ ...EMPTY_GOAL }); };
+  const openAdd = () => { setError(null); setEditingId(null); setForm({ ...EMPTY_GOAL }); };
+
+  const openEdit = ({ id, title, description, image_url, progress }: VisionGoal) => {
+    setError(null);
+    setOpenGoal(null);
+    setEditingId(id);
+    setForm({ title, description, image_url, progress });
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,8 +53,13 @@ export const VisionBoard2027: React.FC = () => {
     setError(null);
     const input = { ...form, title: form.title.trim() };
     try {
-      const saved = await visionGoalService.addGoal(YEAR, input);
-      setGoals(prev => [...prev, saved]);
+      if (editingId) {
+        const saved = await visionGoalService.updateGoal(editingId, input);
+        setGoals(prev => prev.map(g => (g.id === saved.id ? saved : g)));
+      } else {
+        const saved = await visionGoalService.addGoal(YEAR, input);
+        setGoals(prev => [...prev, saved]);
+      }
       setForm(null);
     } catch (err) {
       console.error(err);
@@ -100,7 +113,7 @@ export const VisionBoard2027: React.FC = () => {
       </div>
 
       {form && (
-        <Modal title={`New ${YEAR} goal`} onClose={() => setForm(null)}>
+        <Modal title={editingId ? 'Edit goal' : `New ${YEAR} goal`} onClose={() => setForm(null)}>
           <form onSubmit={handleSave} className="space-y-4">
             <label className="block text-sm font-bold text-gray-700">What is your goal?
               <input autoFocus required className={`${inputClass} mt-2 font-normal`} value={form.title}
@@ -113,7 +126,7 @@ export const VisionBoard2027: React.FC = () => {
             <PicturePicker value={form.image_url} onChange={image_url => setForm(prev => prev && { ...prev, image_url })} />
             {error && <p role="alert" className="text-red-700 font-medium">{error}</p>}
             <button disabled={saving} className="w-full bg-gray-900 text-white font-bold py-4 rounded-xl hover:bg-black transition-colors disabled:opacity-60">
-              {saving ? 'Saving...' : 'Pin to Board'}
+              {saving ? 'Saving...' : editingId ? 'Save changes' : 'Pin to Board'}
             </button>
           </form>
         </Modal>
@@ -124,6 +137,9 @@ export const VisionBoard2027: React.FC = () => {
           <p className="text-gray-800 text-lg leading-relaxed whitespace-pre-line break-words">
             {openGoal.description || 'Nothing written for this goal.'}
           </p>
+          <button onClick={() => openEdit(openGoal)} className="mt-6 px-5 py-3 rounded-lg font-bold text-gray-900 bg-gray-100 hover:bg-gray-200 transition-colors flex items-center gap-2">
+            <Pencil size={18} /> Edit
+          </button>
         </Modal>
       )}
 
