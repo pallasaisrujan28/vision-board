@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, X, Trash2, Pencil, Check, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
+import { Plus, X, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
 import { visionGoalService } from '../services/visionGoalService';
 import { SummitHero } from '../components/SummitHero';
 import { readImage } from '../services/imageService';
@@ -18,10 +18,8 @@ export const VisionBoard2027: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<VisionGoalInput | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [openGoal, setOpenGoal] = useState<VisionGoal | null>(null);
-  const [goalToDelete, setGoalToDelete] = useState<VisionGoal | null>(null);
 
   const fetchGoals = async () => {
     setLoading(true);
@@ -38,13 +36,7 @@ export const VisionBoard2027: React.FC = () => {
 
   useEffect(() => { fetchGoals(); }, []);
 
-  const openAdd = () => { setError(null); setEditingId(null); setForm({ ...EMPTY_GOAL }); };
-
-  const openEdit = ({ id, title, description, image_url, progress }: VisionGoal) => {
-    setError(null);
-    setEditingId(id);
-    setForm({ title, description, image_url, progress });
-  };
+  const openAdd = () => { setError(null); setForm({ ...EMPTY_GOAL }); };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,13 +45,8 @@ export const VisionBoard2027: React.FC = () => {
     setError(null);
     const input = { ...form, title: form.title.trim() };
     try {
-      if (editingId) {
-        const saved = await visionGoalService.updateGoal(editingId, input);
-        setGoals(prev => prev.map(g => (g.id === saved.id ? saved : g)));
-      } else {
-        const saved = await visionGoalService.addGoal(YEAR, input);
-        setGoals(prev => [...prev, saved]);
-      }
+      const saved = await visionGoalService.addGoal(YEAR, input);
+      setGoals(prev => [...prev, saved]);
       setForm(null);
     } catch (err) {
       console.error(err);
@@ -68,34 +55,6 @@ export const VisionBoard2027: React.FC = () => {
       setSaving(false);
     }
   };
-
-  const saveProgress = async (id: string, progress: number) => {
-    setError(null);
-    try {
-      const saved = await visionGoalService.updateGoal(id, { progress });
-      setGoals(prev => prev.map(g => (g.id === id ? saved : g)));
-    } catch (err) {
-      console.error(err);
-      setError('Could not save that. Please try again.');
-      throw err;
-    }
-  };
-
-  const confirmDelete = async () => {
-    if (!goalToDelete) return;
-    const { id } = goalToDelete;
-    setGoalToDelete(null);
-    setError(null);
-    try {
-      await visionGoalService.deleteGoal(id);
-      setGoals(prev => prev.filter(g => g.id !== id));
-    } catch (err) {
-      console.error(err);
-      setError('Could not remove this goal. Please try again.');
-    }
-  };
-
-  const doneCount = goals.filter(g => g.progress >= 100).length;
 
   return (
     <div className="space-y-6">
@@ -109,17 +68,12 @@ export const VisionBoard2027: React.FC = () => {
       {/* The frame: summit on top, goals on the rock face, the promise at the base */}
       <div className="rounded-2xl overflow-hidden border-[10px] border-[#150a0e] shadow-2xl bg-[#241318]">
         <SummitHero year={YEAR}>
-          <div className="flex flex-col items-start gap-4">
-            <button onClick={openAdd} className="bg-[#ffc53d] hover:bg-[#ffd368] text-[#150a0e] px-5 py-3 rounded-lg transition-colors flex items-center gap-2 font-bold">
-              <Plus size={20} /> Pin New Goal
-            </button>
-            {goals.length > 0 && (
-              <p className="text-white font-semibold">{doneCount} of {goals.length} done</p>
-            )}
-          </div>
+          <button onClick={openAdd} className="bg-[#ffc53d] hover:bg-[#ffd368] text-[#150a0e] px-5 py-3 rounded-lg transition-colors flex items-center gap-2 font-bold">
+            <Plus size={20} /> Pin New Goal
+          </button>
         </SummitHero>
 
-        <div className="p-5 sm:p-8 min-h-[20rem]">
+        <div className="goal-wall p-4 sm:p-8 min-h-[20rem]">
           {loading ? (
             <div className="h-64 flex flex-col items-center justify-center text-white">
               <Loader2 className="animate-spin mb-3" size={40} />
@@ -136,14 +90,7 @@ export const VisionBoard2027: React.FC = () => {
           ) : (
             <div className="goal-grid">
               {goals.map(goal => (
-                <GoalCard
-                  key={goal.id}
-                  goal={goal}
-                  onProgress={saveProgress}
-                  onOpen={() => setOpenGoal(goal)}
-                  onEdit={() => openEdit(goal)}
-                  onDelete={() => setGoalToDelete(goal)}
-                />
+                <GoalCard key={goal.id} goal={goal} onOpen={() => setOpenGoal(goal)} />
               ))}
             </div>
           )}
@@ -153,7 +100,7 @@ export const VisionBoard2027: React.FC = () => {
       </div>
 
       {form && (
-        <Modal title={editingId ? 'Edit goal' : `New ${YEAR} goal`} onClose={() => setForm(null)}>
+        <Modal title={`New ${YEAR} goal`} onClose={() => setForm(null)}>
           <form onSubmit={handleSave} className="space-y-4">
             <label className="block text-sm font-bold text-gray-700">What is your goal?
               <input autoFocus required className={`${inputClass} mt-2 font-normal`} value={form.title}
@@ -166,7 +113,7 @@ export const VisionBoard2027: React.FC = () => {
             <PicturePicker value={form.image_url} onChange={image_url => setForm(prev => prev && { ...prev, image_url })} />
             {error && <p role="alert" className="text-red-700 font-medium">{error}</p>}
             <button disabled={saving} className="w-full bg-gray-900 text-white font-bold py-4 rounded-xl hover:bg-black transition-colors disabled:opacity-60">
-              {saving ? 'Saving...' : editingId ? 'Save changes' : 'Pin to Board'}
+              {saving ? 'Saving...' : 'Pin to Board'}
             </button>
           </form>
         </Modal>
@@ -175,70 +122,32 @@ export const VisionBoard2027: React.FC = () => {
       {openGoal && (
         <Modal title={openGoal.title} onClose={() => setOpenGoal(null)} closeOnBackdrop>
           <p className="text-gray-800 text-lg leading-relaxed whitespace-pre-line break-words">
-            {openGoal.description || 'You have not written anything for this goal yet. Use the pencil on the card to add it.'}
+            {openGoal.description || 'Nothing written for this goal.'}
           </p>
         </Modal>
       )}
 
-      {goalToDelete && (
-        <Modal title="Unpin goal?" onClose={() => setGoalToDelete(null)}>
-          <p className="text-gray-700 mb-6">"{goalToDelete.title}" will be permanently removed.</p>
-          <div className="flex gap-3">
-            <button onClick={() => setGoalToDelete(null)} className="flex-1 py-3 rounded-xl font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">Cancel</button>
-            <button onClick={confirmDelete} className="flex-1 py-3 rounded-xl font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors">Unpin</button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 };
 
-interface GoalCardProps {
-  goal: VisionGoal;
-  onProgress: (id: string, progress: number) => Promise<void>;
-  onOpen: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}
-
-const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onOpen, onEdit, onDelete }) => {
+const GoalCard: React.FC<{ goal: VisionGoal; onOpen: () => void }> = ({ goal, onOpen }) => {
   const [imageFailed, setImageFailed] = useState(false);
-  const done = goal.progress >= 100;
-
   useEffect(() => { setImageFailed(false); }, [goal.image_url]);
 
-  // The board shows the error message if saving fails.
-  const toggleDone = () => { onProgress(goal.id, done ? 0 : 100).catch(() => {}); };
-
   return (
-    <article className={`goal-card relative bg-white rounded-lg p-4 sm:p-5 shadow-xl ${done ? 'ring-4 ring-green-500' : ''}`}>
-      {done && (
-        <div role="img" aria-label="Done" className="tick-in absolute -top-4 -right-3 z-10 w-12 h-12 rounded-full bg-green-600 border-4 border-white shadow-lg flex items-center justify-center text-white">
-          <Check size={26} strokeWidth={4} />
-        </div>
-      )}
-
-      <div className="flex flex-col gap-4">
-        <button onClick={onOpen} aria-haspopup="dialog" className="group flex flex-col gap-4 w-full text-left rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-gray-900">
-          {goal.image_url && !imageFailed
-            ? <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="block w-full h-auto rounded-md group-hover:opacity-90 transition-opacity" />
-            : <span className="w-full aspect-[4/3] rounded-md bg-gray-100 flex items-center justify-center"><Target size={48} className="text-gray-400" /></span>}
-          <span className="text-xl font-bold text-gray-900 leading-tight break-words max-w-full group-hover:underline" style={{ textWrap: 'balance' } as React.CSSProperties}>{goal.title}</span>
-        </button>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={toggleDone}
-            aria-pressed={done}
-            className={`flex-[1_1_9.5rem] whitespace-nowrap py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
-          >
-            {done ? <>Done <span className="font-normal underline">Undo</span></> : <><Check size={18} /> Mark as done</>}
-          </button>
-          <button onClick={onEdit} aria-label={`Edit ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200"><Pencil size={18} /></button>
-          <button onClick={onDelete} aria-label={`Unpin ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-red-100 hover:text-red-700"><Trash2 size={18} /></button>
-        </div>
-      </div>
-    </article>
+    <button onClick={onOpen} aria-haspopup="dialog" className="goal-card">
+      {/* Every frame is the same size. The whole picture shows, over a blurred copy that fills the gaps. */}
+      <span className="goal-frame">
+        {goal.image_url && !imageFailed ? (
+          <>
+            <img src={goal.image_url} alt="" aria-hidden="true" className="goal-frame-fill" />
+            <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="goal-frame-picture" />
+          </>
+        ) : <Target size={48} className="text-gray-500 absolute inset-0 m-auto" />}
+      </span>
+      <span className="goal-title">{goal.title}</span>
+    </button>
   );
 };
 
