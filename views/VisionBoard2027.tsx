@@ -131,14 +131,14 @@ export const VisionBoard2027: React.FC = () => {
 
       {/* The frame: summit on top, goals on the rock face, the promise at the base */}
       <div className="rounded-2xl overflow-hidden border-[10px] border-[#150a0e] shadow-2xl bg-[#241318]">
-        <SummitHero year={YEAR} progress={average}>
+        <SummitHero year={YEAR}>
           <div className="flex flex-col items-start gap-4">
             <button onClick={openAdd} className="bg-[#ffc53d] hover:bg-[#ffd368] text-[#150a0e] px-5 py-3 rounded-lg transition-colors flex items-center gap-2 font-bold">
               <Plus size={20} /> Pin New Goal
             </button>
             {goals.length > 0 && (
               <p className="text-white font-semibold">
-                {doneCount} of {goals.length} done, {average}% to the summit
+                {doneCount} of {goals.length} done, {average}% complete
                 {overdueCount > 0 && <span className="block text-[#ffd9a8]">{overdueCount} past target date</span>}
               </p>
             )}
