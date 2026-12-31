@@ -42,6 +42,7 @@ export interface VisionGoal {
   description: string;
   image_url: string;
   progress: number; // 0-100, status is derived from this
+  sort_order: number | null; // place on the board
   created_at: string;
 }
 

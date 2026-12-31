@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, X, Pencil, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
+import { Plus, X, Pencil, Move, ArrowLeft, ArrowRight, GripHorizontal, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
 import { visionGoalService } from '../services/visionGoalService';
 import { SummitHero } from '../components/SummitHero';
 import { readImage } from '../services/imageService';
@@ -20,6 +20,8 @@ export const VisionBoard2027: React.FC = () => {
   const [form, setForm] = useState<VisionGoalInput | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [order, setOrder] = useState<string[] | null>(null); // goal ids while arranging, otherwise null
+  const [draggedId, setDraggedId] = useState<string | null>(null);
   const [openGoal, setOpenGoal] = useState<VisionGoal | null>(null);
 
   const fetchGoals = async () => {
@@ -69,6 +71,58 @@ export const VisionBoard2027: React.FC = () => {
     }
   };
 
+  const moveTo = (id: string, to: number) => setOrder(prev => {
+    if (!prev || to < 0 || to >= prev.length || prev[to] === id) return prev;
+    const next = prev.filter(x => x !== id);
+    next.splice(to, 0, id);
+    return next;
+  });
+
+  // While a card is held, it takes the place of whichever card it is over.
+  useEffect(() => {
+    if (!draggedId) return;
+    const onMove = (e: PointerEvent) => {
+      const edge = 90;
+      if (e.clientY < edge) window.scrollBy(0, -14);
+      else if (e.clientY > window.innerHeight - edge) window.scrollBy(0, 14);
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-goal]')?.dataset.goal;
+      if (over && over !== draggedId) {
+        setOrder(prev => {
+          if (!prev) return prev;
+          const to = prev.indexOf(over);
+          const next = prev.filter(x => x !== draggedId);
+          next.splice(to, 0, draggedId);
+          return next;
+        });
+      }
+    };
+    const stop = () => setDraggedId(null);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+  }, [draggedId]);
+
+  const saveOrder = async () => {
+    if (!order) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await visionGoalService.saveOrder(order);
+      setGoals(prev => [...prev].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)));
+      setOrder(null);
+    } catch (err) {
+      console.error(err);
+      setError('Could not save the new order. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {error && !form && (
@@ -79,11 +133,20 @@ export const VisionBoard2027: React.FC = () => {
       )}
 
       {/* The frame: summit on top, goals on the rock face, the promise at the base */}
-      <div className="rounded-2xl overflow-hidden border-[10px] border-[#150a0e] shadow-2xl bg-[#241318]">
+      <div className="rounded-2xl overflow-clip border-[10px] border-[#150a0e] shadow-2xl bg-[#241318]">
         <SummitHero year={YEAR}>
-          <button onClick={openAdd} className="bg-[#ffc53d] hover:bg-[#ffd368] text-[#150a0e] px-5 py-3 rounded-lg transition-colors flex items-center gap-2 font-bold">
-            <Plus size={20} /> Pin New Goal
-          </button>
+          {!order && (
+            <div className="flex flex-wrap gap-3">
+              <button onClick={openAdd} className="bg-[#ffc53d] hover:bg-[#ffd368] text-[#150a0e] px-5 py-3 rounded-lg transition-colors flex items-center gap-2 font-bold">
+                <Plus size={20} /> Pin New Goal
+              </button>
+              {goals.length > 1 && (
+                <button onClick={() => { setError(null); setOrder(goals.map(g => g.id)); }} className="bg-[#150a0e] hover:bg-black text-white px-5 py-3 rounded-lg transition-colors flex items-center gap-2 font-bold">
+                  <Move size={20} /> Arrange
+                </button>
+              )}
+            </div>
+          )}
         </SummitHero>
 
         <div className="goal-wall p-4 sm:p-8 min-h-[20rem]">
@@ -101,11 +164,30 @@ export const VisionBoard2027: React.FC = () => {
               </div>
             )
           ) : (
-            <div className="goal-grid">
-              {goals.map(goal => (
-                <GoalCard key={goal.id} goal={goal} onOpen={() => setOpenGoal(goal)} />
-              ))}
-            </div>
+            <>
+              {order && (
+                <div className="arrange-bar">
+                  <p className="text-white font-semibold">Hold the dots and drag, or use the arrows.</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => setOrder(null)} disabled={saving} className="px-4 py-2.5 rounded-lg font-bold text-white bg-white/15 hover:bg-white/25 transition-colors">Cancel</button>
+                    <button onClick={saveOrder} disabled={saving} className="px-4 py-2.5 rounded-lg font-bold text-[#150a0e] bg-[#ffc53d] hover:bg-[#ffd368] transition-colors disabled:opacity-60">{saving ? 'Saving...' : 'Save order'}</button>
+                  </div>
+                </div>
+              )}
+              <div className="goal-grid">
+                {goals.map(goal => {
+                  if (!order) return <GoalCard key={goal.id} goal={goal} onOpen={() => setOpenGoal(goal)} />;
+                  const place = order.indexOf(goal.id);
+                  return (
+                    <ArrangeCard
+                      key={goal.id} goal={goal} place={place} last={place === order.length - 1} dragged={goal.id === draggedId}
+                      onGrab={() => setDraggedId(goal.id)}
+                      onMove={step => moveTo(goal.id, place + step)}
+                    />
+                  );
+                })}
+              </div>
+            </>
           )}
         </div>
 
@@ -147,23 +229,57 @@ export const VisionBoard2027: React.FC = () => {
   );
 };
 
-const GoalCard: React.FC<{ goal: VisionGoal; onOpen: () => void }> = ({ goal, onOpen }) => {
+const GoalFace: React.FC<{ goal: VisionGoal }> = ({ goal }) => {
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => { setImageFailed(false); }, [goal.image_url]);
 
   return (
-    <button onClick={onOpen} aria-haspopup="dialog" className="goal-card">
+    <>
       {/* Every frame is the same size. The whole picture shows, over a blurred copy that fills the gaps. */}
       <span className="goal-frame">
         {goal.image_url && !imageFailed ? (
           <>
-            <img src={goal.image_url} alt="" aria-hidden="true" className="goal-frame-fill" />
-            <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="goal-frame-picture" />
+            <img src={goal.image_url} alt="" aria-hidden="true" draggable={false} className="goal-frame-fill" />
+            <img src={goal.image_url} alt="" draggable={false} onError={() => setImageFailed(true)} className="goal-frame-picture" />
           </>
         ) : <Target size={48} className="text-gray-500 absolute inset-0 m-auto" />}
       </span>
       <span className="goal-title">{goal.title}</span>
-    </button>
+    </>
+  );
+};
+
+const GoalCard: React.FC<{ goal: VisionGoal; onOpen: () => void }> = ({ goal, onOpen }) => (
+  <button onClick={onOpen} aria-haspopup="dialog" className="goal-card"><GoalFace goal={goal} /></button>
+);
+
+interface ArrangeCardProps {
+  goal: VisionGoal;
+  place: number;
+  last: boolean;
+  dragged: boolean;
+  onGrab: () => void;
+  onMove: (step: number) => void;
+}
+
+const ArrangeCard: React.FC<ArrangeCardProps> = ({ goal, place, last, dragged, onGrab, onMove }) => {
+  const arrowClass = 'p-2 rounded-md text-gray-800 bg-gray-100 hover:bg-gray-200 disabled:opacity-30';
+  return (
+    // A mouse can drag the whole card. A finger drags the grip, so the page still scrolls.
+    <div
+      data-goal={goal.id} style={{ order: place }} className={`goal-card arranging ${dragged ? 'dragged' : ''}`}
+      onPointerDown={e => { if (e.pointerType === 'mouse' && e.button === 0 && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); onGrab(); } }}
+    >
+      <GoalFace goal={goal} />
+      <div className="flex items-center justify-between gap-1 mt-auto pt-3">
+        <button onClick={() => onMove(-1)} disabled={place === 0} aria-label={`Move ${goal.title} earlier`} className={arrowClass}><ArrowLeft size={18} /></button>
+        <span
+          className="goal-grip"
+          onPointerDown={e => { if (e.pointerType !== 'mouse') { e.currentTarget.releasePointerCapture?.(e.pointerId); onGrab(); } }}
+        ><GripHorizontal size={22} /></span>
+        <button onClick={() => onMove(1)} disabled={last} aria-label={`Move ${goal.title} later`} className={arrowClass}><ArrowRight size={18} /></button>
+      </div>
+    </div>
   );
 };
 

@@ -8,6 +8,7 @@ export const visionGoalService = {
       .from('vision_goals')
       .select('*')
       .eq('year', year)
+      .order('sort_order', { ascending: true, nullsFirst: false }) // new goals go last
       .order('created_at', { ascending: true });
     if (error) throw error;
     return data as VisionGoal[];
@@ -33,6 +34,15 @@ export const visionGoalService = {
       .single();
     if (error) throw error;
     return data as VisionGoal;
+  },
+
+  // Saves each goal's place on the board, in the order the ids are given
+  async saveOrder(ids: string[]) {
+    const results = await Promise.all(ids.map((id, sort_order) =>
+      supabase.from('vision_goals').update({ sort_order }).eq('id', id).select('id').single()
+    ));
+    const failed = results.find(r => r.error);
+    if (failed) throw failed.error;
   },
 
   async deleteGoal(id: string) {
