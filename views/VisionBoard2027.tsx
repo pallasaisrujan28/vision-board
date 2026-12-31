@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, X, Trash2, Pencil, Check, Flag, Loader2, CalendarDays, Target, ImagePlus } from 'lucide-react';
+import { Plus, X, Trash2, Pencil, Check, Flag, Loader2, Target, ImagePlus } from 'lucide-react';
 import { visionGoalService } from '../services/visionGoalService';
 import { SummitHero } from '../components/SummitHero';
 import { readImage } from '../services/imageService';
@@ -7,29 +7,9 @@ import { VisionGoal, VisionGoalInput } from '../types';
 
 const YEAR = 2027;
 
-type Status = 'Not started' | 'In progress' | 'Done';
-const FILTERS: ('All' | Status)[] = ['All', 'Not started', 'In progress', 'Done'];
-
-const STATUS_STYLE: Record<Status, string> = {
-  'Not started': 'bg-gray-100 text-gray-700',
-  'In progress': 'bg-blue-100 text-blue-800',
-  'Done': 'bg-green-100 text-green-800',
-};
-
 const EMPTY_GOAL: VisionGoalInput = {
-  title: '', description: '', image_url: '', target_date: `${YEAR}-12-31`, progress: 0,
+  title: '', description: '', image_url: '', progress: 0,
 };
-
-const getStatus = (progress: number): Status =>
-  progress >= 100 ? 'Done' : progress > 0 ? 'In progress' : 'Not started';
-
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 const inputClass = 'w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-900/20 text-gray-900 placeholder-gray-400 bg-gray-50 focus:bg-white transition-all';
 
@@ -37,7 +17,6 @@ export const VisionBoard2027: React.FC = () => {
   const [goals, setGoals] = useState<VisionGoal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'All' | Status>('All');
   const [form, setForm] = useState<VisionGoalInput | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -60,10 +39,10 @@ export const VisionBoard2027: React.FC = () => {
 
   const openAdd = () => { setError(null); setEditingId(null); setForm({ ...EMPTY_GOAL }); };
 
-  const openEdit = ({ id, title, description, image_url, target_date, progress }: VisionGoal) => {
+  const openEdit = ({ id, title, description, image_url, progress }: VisionGoal) => {
     setError(null);
     setEditingId(id);
-    setForm({ title, description, image_url, target_date, progress });
+    setForm({ title, description, image_url, progress });
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -71,7 +50,7 @@ export const VisionBoard2027: React.FC = () => {
     if (!form || !form.title.trim()) return;
     setSaving(true);
     setError(null);
-    const input = { ...form, title: form.title.trim(), target_date: form.target_date || null };
+    const input = { ...form, title: form.title.trim() };
     try {
       if (editingId) {
         const saved = await visionGoalService.updateGoal(editingId, input);
@@ -115,10 +94,8 @@ export const VisionBoard2027: React.FC = () => {
     }
   };
 
-  const doneCount = goals.filter(g => getStatus(g.progress) === 'Done').length;
+  const doneCount = goals.filter(g => g.progress >= 100).length;
   const average = goals.length ? Math.round(goals.reduce((sum, g) => sum + g.progress, 0) / goals.length) : 0;
-  const overdueCount = goals.filter(g => g.progress < 100 && g.target_date && g.target_date < today()).length;
-  const visible = filter === 'All' ? goals : goals.filter(g => getStatus(g.progress) === filter);
 
   return (
     <div className="space-y-6">
@@ -137,30 +114,20 @@ export const VisionBoard2027: React.FC = () => {
               <Plus size={20} /> Pin New Goal
             </button>
             {goals.length > 0 && (
-              <p className="text-white font-semibold">
-                {doneCount} of {goals.length} done, {average}% complete
-                {overdueCount > 0 && <span className="block text-[#ffd9a8]">{overdueCount} past target date</span>}
-              </p>
+              <div className="w-full max-w-sm text-white font-semibold">
+                <div className="flex justify-between gap-4 mb-2">
+                  <span>{doneCount} of {goals.length} done</span>
+                  <span className="tabular-nums">{average}%</span>
+                </div>
+                <div role="progressbar" aria-label={`${YEAR} progress`} aria-valuenow={average} aria-valuemin={0} aria-valuemax={100} className="h-4 rounded-full bg-black/40 overflow-hidden">
+                  <div className="h-full rounded-full bg-[#ffc53d] transition-all duration-500" style={{ width: `${average}%` }} />
+                </div>
+              </div>
             )}
           </div>
         </SummitHero>
 
         <div className="p-5 sm:p-8 min-h-[20rem]">
-          {goals.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-8">
-              {FILTERS.map(f => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  aria-pressed={filter === f}
-                  className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${filter === f ? 'bg-[#ffc53d] text-[#150a0e]' : 'bg-white/10 text-white hover:bg-white/20'}`}
-                >
-                  {f} ({f === 'All' ? goals.length : goals.filter(g => getStatus(g.progress) === f).length})
-                </button>
-              ))}
-            </div>
-          )}
-
           {loading ? (
             <div className="h-64 flex flex-col items-center justify-center text-white">
               <Loader2 className="animate-spin mb-3" size={40} />
@@ -174,11 +141,9 @@ export const VisionBoard2027: React.FC = () => {
                 <p className="mt-1 text-white/80">Pin the first goal you are going to win in {YEAR}.</p>
               </div>
             )
-          ) : visible.length === 0 ? (
-            <p className="h-64 flex items-center justify-center text-white text-lg font-medium">No goals here yet.</p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 items-start">
-              {visible.map(goal => (
+            <div className="grid grid-cols-1 gap-8">
+              {goals.map(goal => (
                 <GoalCard
                   key={goal.id}
                   goal={goal}
@@ -206,10 +171,6 @@ export const VisionBoard2027: React.FC = () => {
                 onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Write it up in your own words: why it matters, what done looks like, your first step..." />
             </label>
             <PicturePicker value={form.image_url} onChange={image_url => setForm(prev => prev && { ...prev, image_url })} />
-            <label className="block text-sm font-bold text-gray-700">Target date
-              <input type="date" min={`${YEAR}-01-01`} max={`${YEAR}-12-31`} className={`${inputClass} mt-2 font-normal`}
-                value={form.target_date ?? ''} onChange={e => setForm({ ...form, target_date: e.target.value })} />
-            </label>
             {error && <p role="alert" className="text-red-700 font-medium">{error}</p>}
             <button disabled={saving} className="w-full bg-gray-900 text-white font-bold py-4 rounded-xl hover:bg-black transition-colors disabled:opacity-60">
               {saving ? 'Saving...' : editingId ? 'Save changes' : 'Pin to Board'}
@@ -263,64 +224,58 @@ const GoalCard: React.FC<GoalCardProps> = ({ goal, onProgress, onEdit, onDelete 
     return commit(100);
   };
 
-  const status = getStatus(progress);
   // The tick follows the saved value, so it only shows once the database has it
   const done = goal.progress >= 100;
-  const overdue = status !== 'Done' && !!goal.target_date && goal.target_date < today();
 
   return (
-    <article className={`relative bg-white rounded-lg p-4 shadow-xl ${done ? 'ring-4 ring-green-500' : ''}`}>
+    <article className={`goal-card relative bg-white rounded-lg p-4 sm:p-5 shadow-xl ${done ? 'ring-4 ring-green-500' : ''}`}>
       {done && (
         <div role="img" aria-label="Done" className="tick-in absolute -top-4 -right-3 z-10 w-12 h-12 rounded-full bg-green-600 border-4 border-white shadow-lg flex items-center justify-center text-white">
           <Check size={26} strokeWidth={4} />
         </div>
       )}
 
-      <div className="aspect-[4/3] bg-gray-100 overflow-hidden flex items-center justify-center">
+      <div className="goal-layout">
         {goal.image_url && !imageFailed
-          ? <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="w-full h-full object-cover" />
-          : <Target size={48} className="text-gray-400" />}
-      </div>
+          ? <img src={goal.image_url} alt="" onError={() => setImageFailed(true)} className="block w-full h-auto rounded-md" />
+          : <div className="aspect-[4/3] rounded-md bg-gray-100 flex items-center justify-center"><Target size={48} className="text-gray-400" /></div>}
 
-      <div className="flex items-start justify-between gap-2 mt-4">
-        <h3 className="text-xl text-gray-900 font-serif leading-tight break-words min-w-0">{goal.title}</h3>
-        <div className="flex flex-shrink-0">
-          <button onClick={onEdit} aria-label={`Edit ${goal.title}`} className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900"><Pencil size={16} /></button>
-          <button onClick={onDelete} aria-label={`Unpin ${goal.title}`} className="p-2 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button>
+        <div className="flex flex-col min-w-0">
+          <h3 className="text-2xl font-bold text-gray-900 leading-tight break-words" style={{ textWrap: 'balance' } as React.CSSProperties}>{goal.title}</h3>
+          {goal.description && (
+            <p className="text-gray-700 text-base leading-relaxed mt-3 whitespace-pre-line break-words" style={{ maxWidth: '62ch', textWrap: 'pretty' } as React.CSSProperties}>{goal.description}</p>
+          )}
+
+          <div className="mt-6">
+            <div className="flex justify-between text-sm font-bold text-gray-900 mb-2">
+              <span>Progress</span>
+              <span className="tabular-nums">{progress}%</span>
+            </div>
+            <input
+              type="range" min={0} max={100} step={5} value={progress}
+              aria-label={`Progress on ${goal.title}`}
+              onChange={e => setProgress(Number(e.target.value))}
+              onPointerUp={e => commit(Number(e.currentTarget.value))}
+              onKeyUp={e => commit(Number(e.currentTarget.value))}
+              onBlur={e => commit(Number(e.currentTarget.value))}
+              className="track-bar"
+              style={{ '--done': `${progress}%` } as React.CSSProperties}
+            />
+          </div>
+
+          <div className="flex gap-2 mt-5">
+            <button
+              onClick={toggleDone}
+              aria-pressed={done}
+              className={`flex-1 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
+            >
+              {done ? <>Done <span className="font-normal underline">Undo</span></> : <><Check size={18} /> Mark as done</>}
+            </button>
+            <button onClick={onEdit} aria-label={`Edit ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200"><Pencil size={18} /></button>
+            <button onClick={onDelete} aria-label={`Unpin ${goal.title}`} className="p-3 rounded-lg text-gray-600 bg-gray-100 hover:bg-red-100 hover:text-red-700"><Trash2 size={18} /></button>
+          </div>
         </div>
       </div>
-
-      {goal.description && <p className="text-gray-600 text-sm mt-1 whitespace-pre-line break-words">{goal.description}</p>}
-
-      <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
-        <span className={`px-2.5 py-1 rounded-full font-semibold ${STATUS_STYLE[status]}`}>{status}</span>
-        {goal.target_date && (
-          <span className={`flex items-center gap-1 ${overdue ? 'text-red-700 font-semibold' : 'text-gray-600'}`}>
-            <CalendarDays size={14} /> {overdue ? 'Was due' : 'By'} {formatDate(goal.target_date)}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-3 mt-4">
-        <input
-          type="range" min={0} max={100} step={5} value={progress}
-          aria-label={`Progress on ${goal.title}`}
-          onChange={e => setProgress(Number(e.target.value))}
-          onPointerUp={e => commit(Number(e.currentTarget.value))}
-          onKeyUp={e => commit(Number(e.currentTarget.value))}
-          onBlur={e => commit(Number(e.currentTarget.value))}
-          className="flex-1 min-w-0 accent-green-600 cursor-pointer"
-        />
-        <span className="w-11 text-right text-sm font-bold text-gray-900 tabular-nums">{progress}%</span>
-      </div>
-
-      <button
-        onClick={toggleDone}
-        aria-pressed={done}
-        className={`w-full mt-3 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors ${done ? 'bg-green-100 text-green-900 hover:bg-green-200' : 'bg-green-700 text-white hover:bg-green-800'}`}
-      >
-        {done ? <>Done <span className="font-normal underline">Undo</span></> : <><Check size={18} /> Mark as done</>}
-      </button>
     </article>
   );
 };
@@ -344,7 +299,7 @@ const PicturePicker: React.FC<{ value: string; onChange: (value: string) => void
       <p className="text-sm font-bold text-gray-700 mb-2">Picture (optional)</p>
       {value ? (
         <div className="relative">
-          <img src={value} alt="Your chosen picture" className="w-full h-48 object-cover rounded-xl border border-gray-200" />
+          <img src={value} alt="Your chosen picture" className="w-full max-h-72 object-contain rounded-xl border border-gray-200 bg-gray-50" />
           <button type="button" onClick={() => onChange('')} className="absolute top-2 right-2 bg-white text-gray-900 text-sm font-semibold px-3 py-2 rounded-lg shadow hover:bg-gray-100">Remove</button>
         </div>
       ) : (

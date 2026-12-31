@@ -41,12 +41,11 @@ export interface VisionGoal {
   title: string;
   description: string;
   image_url: string;
-  target_date: string | null; // YYYY-MM-DD
   progress: number; // 0-100, status is derived from this
   created_at: string;
 }
 
-export type VisionGoalInput = Pick<VisionGoal, 'title' | 'description' | 'image_url' | 'target_date' | 'progress'>;
+export type VisionGoalInput = Pick<VisionGoal, 'title' | 'description' | 'image_url' | 'progress'>;
 
 export interface Book {
   id: string;
